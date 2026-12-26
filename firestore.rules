@@ -1,0 +1,293 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------- Global Hardened Primitives ----------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStageId(stageId) {
+      return stageId is string && stageId.size() == 7 && stageId.matches('^stage_[1-6]$');
+    }
+
+    function isValidClassName(name) {
+      return name is string && name in ['2م / أ', '2م / ب', '2م / ج'];
+    }
+
+    function isValidMode(mode) {
+      return mode is string && mode in ['student', 'group'];
+    }
+
+    function isValidStatus(status) {
+      return status is string && status in ['in_progress', 'completed'];
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'asab333asab@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOwnerToken(ownerUid) {
+      return isValidId(ownerUid) && ownerUid.size() >= 8;
+    }
+
+    // ---------------- Validation Blueprints ----------------
+    function isValidSchoolSettings(data) {
+      return data.keys().hasAll(['schoolName', 'teacherName', 'subjectTitle', 'updatedAt', 'updatedByUid']) &&
+        data.keys().hasOnly(['schoolName', 'teacherName', 'subjectTitle', 'updatedAt', 'updatedByUid']) &&
+        data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 100 &&
+        data.teacherName is string && data.teacherName.size() >= 2 && data.teacherName.size() <= 100 &&
+        data.subjectTitle is string && data.subjectTitle.size() >= 2 && data.subjectTitle.size() <= 100 &&
+        data.updatedAt is timestamp &&
+        isValidId(data.updatedByUid);
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'displayName', 'normalizedName', 'className', 'mode', 'status',
+          'currentStageIndex', 'completedStagesCount', 'correctCount', 'answeredCount',
+          'totalQuestions', 'score', 'maxScore', 'accuracy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'displayName', 'normalizedName', 'className', 'mode', 'status',
+          'currentStageIndex', 'completedStagesCount', 'correctCount', 'answeredCount',
+          'totalQuestions', 'score', 'maxScore', 'accuracy', 'createdAt', 'updatedAt', 'completedAt'
+        ]) &&
+        isValidOwnerToken(data.ownerUid) &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        data.normalizedName is string && data.normalizedName.size() >= 2 && data.normalizedName.size() <= 80 &&
+        isValidClassName(data.className) &&
+        isValidMode(data.mode) &&
+        isValidStatus(data.status) &&
+        data.currentStageIndex is int && data.currentStageIndex >= 0 && data.currentStageIndex <= 6 &&
+        data.completedStagesCount is int && data.completedStagesCount >= 0 && data.completedStagesCount <= 6 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 100 &&
+        data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= 100 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+        data.score is int && data.score >= 0 && data.score <= 1000 &&
+        data.maxScore is int && data.maxScore >= 1 && data.maxScore <= 1000 &&
+        data.score <= data.maxScore &&
+        data.accuracy is int && data.accuracy >= 0 && data.accuracy <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('completedAt' in data) || data.completedAt == null || data.completedAt is timestamp);
+    }
+
+    function isValidStageAnswer(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'stageId', 'stageNumber', 'correctCount', 'totalCount',
+          'score', 'maxScore', 'responses', 'submittedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'stageId', 'stageNumber', 'correctCount', 'totalCount',
+          'score', 'maxScore', 'responses', 'submittedAt'
+        ]) &&
+        isValidOwnerToken(data.ownerUid) &&
+        isValidStageId(data.stageId) &&
+        data.stageNumber is int && data.stageNumber >= 1 && data.stageNumber <= 6 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 30 &&
+        data.totalCount is int && data.totalCount >= 1 && data.totalCount <= 30 &&
+        data.correctCount <= data.totalCount &&
+        data.score is int && data.score >= 0 && data.score <= 200 &&
+        data.maxScore is int && data.maxScore >= 1 && data.maxScore <= 200 &&
+        data.score <= data.maxScore &&
+        data.responses is map && data.responses.size() >= 1 && data.responses.size() <= 25 &&
+        data.submittedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'displayName', 'className', 'mode', 'status',
+          'completedStagesCount', 'correctCount', 'totalQuestions',
+          'score', 'maxScore', 'accuracy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'displayName', 'className', 'mode', 'status',
+          'completedStagesCount', 'correctCount', 'totalQuestions',
+          'score', 'maxScore', 'accuracy', 'updatedAt', 'completedAt'
+        ]) &&
+        isValidOwnerToken(data.ownerUid) &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        isValidClassName(data.className) &&
+        isValidMode(data.mode) &&
+        isValidStatus(data.status) &&
+        data.completedStagesCount is int && data.completedStagesCount >= 0 && data.completedStagesCount <= 6 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 100 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+        data.score is int && data.score >= 0 && data.score <= 1000 &&
+        data.maxScore is int && data.maxScore >= 1 && data.maxScore <= 1000 &&
+        data.score <= data.maxScore &&
+        data.accuracy is int && data.accuracy >= 0 && data.accuracy <= 100 &&
+        data.updatedAt is timestamp &&
+        (!('completedAt' in data) || data.completedAt == null || data.completedAt is timestamp);
+    }
+
+    function isSyncedWithSessionAfter(sessionId, entry) {
+      let path = /databases/$(database)/documents/sessions/$(sessionId);
+      return existsAfter(path) &&
+        getAfter(path).data.ownerUid == entry.ownerUid &&
+        getAfter(path).data.className == entry.className &&
+        getAfter(path).data.status == entry.status &&
+        getAfter(path).data.score == entry.score &&
+        getAfter(path).data.correctCount == entry.correctCount &&
+        getAfter(path).data.completedStagesCount == entry.completedStagesCount &&
+        getAfter(path).data.displayName == entry.displayName;
+    }
+
+    // ---------------- Connection Probe ----------------
+    match /test/connection {
+      allow read, write: if false;
+    }
+
+    // ---------------- School Settings ----------------
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'school';
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'school' &&
+        isValidSchoolSettings(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---------------- Admin Lookup ----------------
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // ---------------- Student / Group Sessions (Name + Class Entry) ----------------
+    match /sessions/{sessionId} {
+      // Single-doc get allowed for admin or student holding her unguessable sessionId
+      // (used to reflect teacher class transfers or deletions on the student's device).
+      allow get: if isValidId(sessionId);
+      // Only authenticated teacher admin can list all sessions.
+      allow list: if isAdmin();
+
+      // Students can register using name + class only (strict schema & initial zeroed state).
+      allow create: if isValidId(sessionId) &&
+        isValidSession(incoming()) &&
+        incoming().status == 'in_progress' &&
+        incoming().completedStagesCount == 0 &&
+        incoming().currentStageIndex == 0 &&
+        incoming().score == 0 &&
+        incoming().correctCount == 0 &&
+        incoming().answeredCount == 0 &&
+        incoming().accuracy == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('completedAt' in incoming()) || incoming().completedAt == null);
+
+      // Update rules:
+      // 1) Admin teacher can transfer className or edit displayName.
+      // 2) Student can progress ONLY while status == 'in_progress' (locked once completed!).
+      allow update: if isValidId(sessionId) &&
+        isValidSession(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['className', 'displayName', 'normalizedName', 'updatedAt'])
+          ) ||
+          (
+            existing().status == 'in_progress' &&
+            incoming().className == existing().className &&
+            incoming().displayName == existing().displayName &&
+            incoming().normalizedName == existing().normalizedName &&
+            incoming().completedStagesCount >= existing().completedStagesCount &&
+            incoming().completedStagesCount <= existing().completedStagesCount + 1 &&
+            incoming().answeredCount >= existing().answeredCount &&
+            incoming().score >= existing().score &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'currentStageIndex', 'completedStagesCount', 'correctCount', 'answeredCount',
+              'score', 'accuracy', 'status', 'updatedAt', 'completedAt'
+            ]) &&
+            (incoming().status != 'completed' || incoming().completedAt == request.time)
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(sessionId);
+
+      // ---------------- Stage Answers Subcollection ----------------
+      match /answers/{stageId} {
+        // Teacher admin only can read/list all submitted answer sheets; student keeps her own local copy.
+        allow get, list: if isAdmin() && isValidId(sessionId);
+
+        // One-time immutable stage submission while parent session is in_progress.
+        allow create: if isValidId(sessionId) &&
+          isValidStageId(stageId) &&
+          isValidStageAnswer(incoming()) &&
+          incoming().stageId == stageId &&
+          incoming().submittedAt == request.time &&
+          exists(/databases/$(database)/documents/sessions/$(sessionId)) &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerUid == incoming().ownerUid &&
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'in_progress';
+
+        allow update: if false;
+
+        allow delete: if isAdmin() && isValidId(sessionId) && isValidStageId(stageId);
+      }
+    }
+
+    // ---------------- Sanitized Leaderboard Projection (No PII) ----------------
+    match /leaderboard/{sessionId} {
+      allow get: if isValidId(sessionId) && (isAdmin() || isValidClassName(existing().className));
+      allow list: if isAdmin() || isValidClassName(resource.data.className);
+
+      allow create: if isValidId(sessionId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().status == 'in_progress' &&
+        incoming().updatedAt == request.time &&
+        isSyncedWithSessionAfter(sessionId, incoming());
+
+      allow update: if isValidId(sessionId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['className', 'displayName', 'updatedAt'])
+          ) ||
+          (
+            existing().status == 'in_progress' &&
+            incoming().className == existing().className &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'completedStagesCount', 'correctCount', 'score', 'accuracy', 'status', 'updatedAt', 'completedAt'
+            ]) &&
+            isSyncedWithSessionAfter(sessionId, incoming())
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(sessionId);
+    }
+  }
+}

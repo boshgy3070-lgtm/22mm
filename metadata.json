@@ -1,0 +1,6 @@
+{
+  "name": "رحلة المهارات الرقمية",
+  "description": "لعبة تعليمية تفاعلية متعددة المراحل لمادة المهارات الرقمية (الصف الثاني متوسط) - متوسطة ديجمة، إعداد المعلمة أسماء قيسي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

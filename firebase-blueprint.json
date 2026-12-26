@@ -1,0 +1,310 @@
+{
+  "entities": {
+    "SchoolSettings": {
+      "title": "SchoolSettings",
+      "description": "Public school, subject, and teacher branding shown on the platform and printed achievement certificates.",
+      "type": "object",
+      "properties": {
+        "schoolName": {
+          "type": "string",
+          "description": "Official school name displayed on headers and certificates.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "teacherName": {
+          "type": "string",
+          "description": "Digital Skills teacher name printed on certificates.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "subjectTitle": {
+          "type": "string",
+          "description": "Subject or role label shown on certificates.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID of the admin teacher who updated the settings.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["schoolName", "teacherName", "subjectTitle", "updatedAt", "updatedByUid"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Lookup document granting teacher administrator privileges.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["displayName", "role"]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Represents a student or group journey through the 6 interactive Digital Skills stages.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator who owns this session.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student or group display name in Arabic.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "normalizedName": {
+          "type": "string",
+          "description": "Normalized Arabic name used for duplicate group detection.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "className": {
+          "type": "string",
+          "description": "Assigned class section.",
+          "enum": ["2م / أ", "2م / ب", "2م / ج"]
+        },
+        "mode": {
+          "type": "string",
+          "description": "Whether the participant is an individual student or a group.",
+          "enum": ["student", "group"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Terminal state locking once completed.",
+          "enum": ["in_progress", "completed"]
+        },
+        "currentStageIndex": {
+          "type": "integer",
+          "description": "Zero-based index of the active stage (0..6)."
+        },
+        "completedStagesCount": {
+          "type": "integer",
+          "description": "Number of stages completed and locked (0..6)."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Total correctly answered questions."
+        },
+        "answeredCount": {
+          "type": "integer",
+          "description": "Total submitted questions."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total questions across all stages."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Earned points."
+        },
+        "maxScore": {
+          "type": "integer",
+          "description": "Maximum possible points."
+        },
+        "accuracy": {
+          "type": "integer",
+          "description": "Accuracy percentage (0..100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set once all stages are finished."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "displayName",
+        "normalizedName",
+        "className",
+        "mode",
+        "status",
+        "currentStageIndex",
+        "completedStagesCount",
+        "correctCount",
+        "answeredCount",
+        "totalQuestions",
+        "score",
+        "maxScore",
+        "accuracy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StageAnswer": {
+      "title": "StageAnswer",
+      "description": "Immutable per-stage submission containing individual question responses.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stageId": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^stage_[1-6]$"
+        },
+        "stageNumber": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "totalCount": {
+          "type": "integer"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "maxScore": {
+          "type": "integer"
+        },
+        "responses": {
+          "type": "object",
+          "description": "Map of questionId to submitted answer string."
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "stageId",
+        "stageNumber",
+        "correctCount",
+        "totalCount",
+        "score",
+        "maxScore",
+        "responses",
+        "submittedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Sanitized class ranking projection synchronized atomically with GameSession (no PII).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "className": {
+          "type": "string",
+          "enum": ["2م / أ", "2م / ب", "2م / ج"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["student", "group"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "completed"]
+        },
+        "completedStagesCount": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "maxScore": {
+          "type": "integer"
+        },
+        "accuracy": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "displayName",
+        "className",
+        "mode",
+        "status",
+        "completedStagesCount",
+        "correctCount",
+        "totalQuestions",
+        "score",
+        "maxScore",
+        "accuracy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "SchoolSettings" },
+      "description": "School and teacher configuration (document ID: school)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "AdminRecord" },
+      "description": "Teacher admin UID lookup table."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "GameSession" },
+      "description": "Student and group game progress and summary scores."
+    },
+    "/sessions/{sessionId}/answers/{stageId}": {
+      "schema": { "$ref": "StageAnswer" },
+      "description": "Locked stage-by-stage answers submitted by a student or group."
+    },
+    "/leaderboard/{sessionId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Sanitized class leaderboard projection kept atomically in sync with sessions."
+    }
+  }
+}
